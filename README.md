@@ -1,39 +1,42 @@
-# Rental Management System (Web API) 🏢
+# Rental Management API
 
-A robust, enterprise-grade **Backend Web API** designed to streamline the administration of rental properties. This solution handles the complete lifecycle of property management, from tenant onboarding to complex lease negotiations and maintenance workflows.
+An ASP.NET Core Web API for keeping track of rental property: landlords, buildings,
+apartments, tenants, leases, rent payments and maintenance requests. There is no
+front end; you call the endpoints directly or through Swagger UI.
 
-> **Note:** This repository is a pure **Backend** implementation. It exposes RESTful endpoints via **Swagger UI** and is designed to be consumed by web or mobile clients.
+## What it does
 
-## 🏗 System Architecture
+- Creating a landlord also creates an ASP.NET Core Identity user from an email and
+  password, and the landlord row shares that user's id.
+- Buildings have an address (city and country required). Apartments belong to a building
+  and a landlord; unit numbers are stored in upper case and must be unique within a building.
+- Leases link an apartment to a tenant, with a start date, an optional end date, a rent
+  amount, an optional deposit and a payment frequency (daily to yearly).
+- A lease is active until its end date passes. Only active leases can have their rent or
+  payment frequency changed. Terminating a lease sets its end date to today, and renewing
+  requires a new end date later than the current one.
+- Money is an amount plus a 3-letter currency code. Rent increases and deposit changes
+  must use the same currency as the rent.
+- Payments are recorded against a lease with an amount, date, method and notes.
+- Maintenance requests have a category, priority (Low to Emergency) and status
+  (Open, Scheduled, Closed). Completing one closes it and records optional labor and
+  parts costs; a closed request can't be scheduled or completed again.
+- Tables use row versions, so concurrent edits fail instead of overwriting each other.
 
-The solution follows **Clean Architecture** principles to ensure modularity, testability, and scalability:
-* **Core (Domain Layer):** Encapsulates the enterprise logic, entities (Leases, Tenants), and interfaces. It has zero external dependencies.
-* **Infrastructure:** Manages data persistence, repository implementations, and database migrations.
-* **Presentation:** ASP.NET Core controllers that handle API requests and response formatting.
+## How it's built
 
-## 🚀 Key Modules & Capabilities
+C# on .NET 9, with Entity Framework Core and SQL Server. The solution has three projects:
 
-### 📜 Advanced Lease Management
-Unlike simple CRUD applications, this system handles complex business rules for lease lifecycles:
-* **Lifecycle Workflows:** Logic to handle Lease Renewals, Early Terminations, and Status Validations.
-* **Financial Adjustments:** dedicated workflows for processing Rent Increases, Deposit Adjustments, and changing Payment Frequencies during an active lease.
+- `Business` - domain entities, value objects (`Money`, `Address`), services and repository
+  interfaces. Services return a `Result` with an error type instead of throwing.
+- `Infrastructure` - the EF Core `AppDbContext`, entity configurations, migrations,
+  repositories and the Identity service.
+- `Presentation` - API controllers and request contracts, with Swagger in development.
 
-### 🛠 Maintenance Tracking
-A complete workflow for property upkeep:
-* **Ticket Management:** Capability to schedule, prioritize, and assign maintenance requests.
-* **Resolution Workflow:** Tracks the status of requests from "Pending" to "Completed" and maintains a history of repairs.
+## Running it
 
-### 🏢 Property & Tenancy
-* **Hierarchical Management:** Manages relationships between Buildings and individual Apartments.
-* **Tenant Profiles:** Secure handling of tenant personal data and leasing history.
-* **Payment Processing:** Records rent collections and tracks outstanding balances.
-
-## 🛠 Tech Stack
-
-* **Framework:** .NET 6+ Web API
-* **Language:** C#
-* **Documentation:** Swagger / OpenAPI
-* **Database:** SQL Server (Entity Framework Core)
-* **Design Pattern:** Repository Pattern & Dependency Injection
-n:**
-    Launch the app and navigate to `/swagger/index.html` to interact with the endpoints.
+1. Change `DefaultConnection` in `Presentation/appsettings.json` and
+   `Presentation/appsettings.Development.json` to point at your SQL Server.
+2. Create the database from the migrations:
+   `dotnet ef database update --project Infrastructure --startup-project Presentation`
+3. Run the API with `dotnet run --project Presentation` and open `/swagger`.
